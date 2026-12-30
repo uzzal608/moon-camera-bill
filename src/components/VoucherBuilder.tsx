@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   ClipboardList,
   Copy,
   FilePlus2,
@@ -63,14 +64,28 @@ export function VoucherBuilder({
 }: VoucherBuilderProps) {
   const [mobilePane, setMobilePane] = useState<'form' | 'preview'>('form');
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [openDropdownItemId, setOpenDropdownItemId] = useState<string | null>(null);
+  const [dropdownShowAll, setDropdownShowAll] = useState(false);
 
   const bn = draft.showBengaliDigits;
   const cur = draft.currencySymbol;
   const isQuote = draft.docType === 'quotation';
 
+  useEffect(() => {
+    if (!openDropdownItemId) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest(`[data-product-combobox="${openDropdownItemId}"]`)) {
+        setOpenDropdownItemId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [openDropdownItemId]);
+
   const quickTemplates =
     catalogItems.length > 0
-      ? catalogItems.slice(0, 20).map((c) => ({
+      ? catalogItems.slice(0, 50).map((c) => ({
           id: c.id,
           name: c.name,
           category: c.category,
@@ -112,33 +127,30 @@ export function VoucherBuilder({
     }));
   };
 
-  const addPresetItem = (preset: {
-    name: string;
-    category: ItemCategory;
-    unit: string;
-    defaultPrice: number;
-    defaultWarranty: string;
-  }) => {
-    onChangeDraft((prev) => {
-      // Replace the single empty starter row if present
-      const onlyOneEmpty =
-        prev.items.length === 1 &&
-        prev.items[0].description.trim() === '' &&
-        prev.items[0].unitPrice === 0;
-      const newItem: VoucherItemDraft = {
-        id: makeSafeId('it'),
-        description: preset.name,
-        category: preset.category,
-        warranty: preset.defaultWarranty,
-        quantity: preset.category === 'cable' ? 50 : 1,
-        unit: preset.unit,
-        unitPrice: preset.defaultPrice,
-      };
-      return {
-        ...prev,
-        items: onlyOneEmpty ? [newItem] : [...prev.items, newItem],
-      };
+  const applyTemplateToItem = (
+    item: VoucherItemDraft,
+    preset: {
+      name: string;
+      category: ItemCategory;
+      unit: string;
+      defaultPrice: number;
+      defaultWarranty: string;
+    }
+  ) => {
+    updateItem(item.id, {
+      description: preset.name,
+      category: preset.category,
+      warranty: preset.defaultWarranty,
+      unit: preset.unit,
+      unitPrice: preset.defaultPrice,
+      quantity:
+        item.quantity <= 1 && preset.category === 'cable'
+          ? 50
+          : item.quantity > 0
+          ? item.quantity
+          : 1,
     });
+    setOpenDropdownItemId(null);
   };
 
   const duplicateItem = (item: VoucherItemDraft) => {
@@ -474,33 +486,20 @@ export function VoucherBuilder({
               </span>
             </div>
 
-            {/* Quick Add Buttons */}
-            <div>
-              <div className="text-xs font-medium text-slate-600 mb-2">
-                দ্রুত পণ্য যোগ করুন (ক্লিক করলেই তালিকায় যুক্ত হবে):
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {quickTemplates.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => addPresetItem(tpl)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200/80 rounded-md transition-colors whitespace-nowrap max-w-full"
-                    title={`${tpl.name} (${formatMoney(tpl.defaultPrice, cur, bn)})`}
-                  >
-                    <Plus className="w-3 h-3 text-[#1d4ed8] shrink-0" />
-                    <span className="truncate max-w-[180px]">{tpl.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Line Items Rows */}
-            <div className="divide-y divide-slate-200 border-t border-slate-200">
+            <div className="divide-y divide-slate-200">
               {draft.items.map((item, idx) => {
                 const lineTotal =
                   Math.max(0, Number(item.quantity) || 0) *
                   Math.max(0, Number(item.unitPrice) || 0);
+                const isDropdownOpen = openDropdownItemId === item.id;
+                const searchTerm = item.description.trim().toLowerCase();
+                const dropdownOptions =
+                  dropdownShowAll || !searchTerm
+                    ? quickTemplates
+                    : quickTemplates.filter((tpl) =>
+                        tpl.name.toLowerCase().includes(searchTerm)
+                      );
                 return (
                   <div key={item.id} className="py-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -533,20 +532,103 @@ export function VoucherBuilder({
                     </div>
 
                     <div className="grid grid-cols-12 gap-2 sm:gap-3">
-                      <div className="col-span-12 sm:col-span-6">
+                      <div
+                        className="col-span-12 sm:col-span-6 relative"
+                        data-product-combobox={item.id}
+                      >
                         <label className="block text-[11px] font-medium text-slate-600 mb-1">
                           পণ্যের বিবরণ (মডেল / স্পেক)
                         </label>
-                        <input
-                          type="text"
-                          maxLength={240}
-                          value={item.description}
-                          onChange={(e) =>
-                            updateItem(item.id, { description: e.target.value })
-                          }
-                          className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8]"
-                          placeholder="যেমন: 2MP বুলেট ক্যামেরা, 8 চ্যানেল NVR"
-                        />
+                        <div className="relative">
+                          <input
+                            type="text"
+                            maxLength={240}
+                            value={item.description}
+                            onFocus={() => {
+                              setOpenDropdownItemId(item.id);
+                              setDropdownShowAll(true);
+                            }}
+                            onChange={(e) => {
+                              updateItem(item.id, { description: e.target.value });
+                              setOpenDropdownItemId(item.id);
+                              setDropdownShowAll(false);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                setOpenDropdownItemId(null);
+                              }
+                            }}
+                            className="w-full pl-3 pr-9 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8]"
+                            placeholder="তালিকা থেকে নির্বাচন করুন বা লিখুন"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isDropdownOpen && dropdownShowAll) {
+                                setOpenDropdownItemId(null);
+                              } else {
+                                setOpenDropdownItemId(item.id);
+                                setDropdownShowAll(true);
+                              }
+                            }}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800 rounded transition-colors"
+                            aria-label="পণ্যের তালিকা দেখুন"
+                            title="পণ্যের তালিকা দেখুন"
+                          >
+                            <ChevronDown
+                              className={`w-4 h-4 transition-transform ${
+                                isDropdownOpen ? 'rotate-180 text-[#1d4ed8]' : ''
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        {isDropdownOpen && (
+                          <div
+                            className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-slate-300 rounded-lg shadow-lg max-h-60 overflow-y-auto divide-y divide-slate-100"
+                            role="listbox"
+                            aria-label="পণ্যের তালিকা"
+                          >
+                            {dropdownOptions.length === 0 ? (
+                              <div className="px-3 py-2.5 text-xs text-slate-500">
+                                তালিকায় মিল পাওয়া যায়নি — আপনি চাইলে নিজের মতো নাম লিখে রাখতে পারেন।
+                              </div>
+                            ) : (
+                              dropdownOptions.map((tpl) => {
+                                const isSelected = item.description === tpl.name;
+                                return (
+                                  <button
+                                    key={tpl.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={isSelected}
+                                    onClick={() => applyTemplateToItem(item, tpl)}
+                                    className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
+                                      isSelected
+                                        ? 'bg-blue-50 text-[#0f2942]'
+                                        : 'hover:bg-slate-50 text-slate-800'
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="text-xs sm:text-sm font-medium truncate">
+                                        {tpl.name}
+                                      </div>
+                                      <div className="text-[11px] text-slate-500">
+                                        {CATEGORY_LABELS[tpl.category]}
+                                        {tpl.defaultWarranty
+                                          ? ` · ${tpl.defaultWarranty}`
+                                          : ''}
+                                      </div>
+                                    </div>
+                                    <span className="text-xs font-mono font-semibold text-[#0f2942] tabular-nums whitespace-nowrap shrink-0">
+                                      {formatMoney(tpl.defaultPrice, cur, bn)}
+                                    </span>
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       <div className="col-span-6 sm:col-span-3">
