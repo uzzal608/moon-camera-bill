@@ -50,6 +50,10 @@ import { VoucherHistory } from './components/VoucherHistory';
 import { CatalogManager } from './components/CatalogManager';
 import { CompanySettings } from './components/CompanySettings';
 import { VoucherPaper } from './components/VoucherPaper';
+import {
+  OfflineIndicator,
+  PWAInstallButton,
+} from './components/PWAInstallButton';
 
 const DRAFT_BUFFER_KEY = 'cctv_billbook_draft_v3';
 
@@ -534,6 +538,9 @@ export default function App() {
           </div>
         </header>
 
+        {/* Subtle Dismissible Mobile App Install Banner */}
+        <PWAInstallButton variant="banner" />
+
         {/* Inline Toast Banner */}
         {toast && (
           <div className="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto z-50 md:max-w-sm">
@@ -657,6 +664,9 @@ export default function App() {
             );
           })}
         </nav>
+
+        {/* Offline Connectivity Banner */}
+        <OfflineIndicator />
       </div>
 
       {/* Dedicated Full-Width A4 Print Layer */}

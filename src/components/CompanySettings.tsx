@@ -3,6 +3,7 @@ import { Check, LogIn, LogOut, Save } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import type { CompanyProfile } from '../types';
 import { CURRENCY_OPTIONS } from '../utils/voucherHelpers';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface CompanySettingsProps {
   profile: CompanyProfile;
@@ -83,6 +84,9 @@ export function CompanySettings({
           </button>
         )}
       </section>
+
+      {/* Mobile App Install Card */}
+      <PWAInstallButton variant="card" />
 
       {/* Business Profile Form */}
       <form
