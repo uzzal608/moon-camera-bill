@@ -57,7 +57,7 @@ export function VoucherHistory({
   onUpdatePayment,
 }: VoucherHistoryProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | PaymentStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'quotation' | PaymentStatus>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [paymentEditId, setPaymentEditId] = useState<string | null>(null);
   const [paymentAmountInput, setPaymentAmountInput] = useState('');
@@ -68,16 +68,22 @@ export function VoucherHistory({
   const cur = profile.currencySymbol;
 
   const stats = useMemo(() => {
-    const totalBilled = vouchers.reduce((s, v) => s + v.grandTotal, 0);
-    const totalPaid = vouchers.reduce((s, v) => s + v.paidAmount, 0);
-    const totalDue = vouchers.reduce((s, v) => s + v.dueAmount, 0);
-    return { count: vouchers.length, totalBilled, totalPaid, totalDue };
+    const invoices = vouchers.filter((v) => v.docType !== 'quotation');
+    const quoteCount = vouchers.length - invoices.length;
+    const totalBilled = invoices.reduce((s, v) => s + v.grandTotal, 0);
+    const totalPaid = invoices.reduce((s, v) => s + v.paidAmount, 0);
+    const totalDue = invoices.reduce((s, v) => s + v.dueAmount, 0);
+    return { count: invoices.length, quoteCount, totalBilled, totalPaid, totalDue };
   }, [vouchers]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return vouchers.filter((v) => {
-      if (statusFilter !== 'all' && v.paymentStatus !== statusFilter) return false;
+      if (statusFilter === 'quotation') {
+        if (v.docType !== 'quotation') return false;
+      } else if (statusFilter !== 'all') {
+        if (v.docType === 'quotation' || v.paymentStatus !== statusFilter) return false;
+      }
       if (!q) return true;
       return (
         v.customerName.toLowerCase().includes(q) ||
@@ -153,9 +159,14 @@ export function VoucherHistory({
       {/* KPI Summary Strip */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
-          <div className="text-xs font-medium text-slate-500">মোট ভাউচার</div>
+          <div className="text-xs font-medium text-slate-500">মোট বিল / কোটেশন</div>
           <div className="mt-1.5 text-2xl font-bold text-slate-900 font-mono tabular-nums">
             {formatDigits(stats.count, bn)}
+            {stats.quoteCount > 0 && (
+              <span className="text-xs font-sans font-medium text-[#0f766e] ml-2">
+                +{formatDigits(stats.quoteCount, bn)} কোটেশন
+              </span>
+            )}
           </div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
@@ -198,6 +209,7 @@ export function VoucherHistory({
               { key: 'paid', label: 'পরিশোধিত' },
               { key: 'partial', label: 'আংশিক' },
               { key: 'unpaid', label: 'বকেয়া' },
+              { key: 'quotation', label: 'কোটেশন' },
             ] as const
           ).map((tab) => (
             <button
@@ -267,6 +279,7 @@ export function VoucherHistory({
               <tbody className="divide-y divide-slate-200">
                 {filtered.map((v) => {
                   const vBn = profile.showBengaliDigits;
+                  const isQuote = v.docType === 'quotation';
                   const statusClass =
                     v.paymentStatus === 'paid'
                       ? 'text-emerald-800'
@@ -303,22 +316,36 @@ export function VoucherHistory({
                         {formatMoney(v.grandTotal, v.currencySymbol, vBn)}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap font-mono text-xs tabular-nums">
-                        <div className="text-emerald-800">
-                          জমা: {formatMoney(v.paidAmount, v.currencySymbol, vBn)}
-                        </div>
-                        {v.dueAmount > 0 && (
-                          <div className="text-red-800 font-semibold mt-0.5">
-                            বাকি: {formatMoney(v.dueAmount, v.currencySymbol, vBn)}
-                          </div>
+                        {isQuote ? (
+                          <span className="font-sans text-slate-400">আনুমানিক দর</span>
+                        ) : (
+                          <>
+                            <div className="text-emerald-800">
+                              জমা: {formatMoney(v.paidAmount, v.currencySymbol, vBn)}
+                            </div>
+                            {v.dueAmount > 0 && (
+                              <div className="text-red-800 font-semibold mt-0.5">
+                                বাকি: {formatMoney(v.dueAmount, v.currencySymbol, vBn)}
+                              </div>
+                            )}
+                          </>
                         )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className={`text-xs font-semibold ${statusClass}`}>
-                          {PAYMENT_STATUS_LABELS[v.paymentStatus]}
-                        </span>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          {PAYMENT_METHOD_LABELS[v.paymentMethod]}
-                        </div>
+                        {isQuote ? (
+                          <span className="text-xs font-semibold text-[#0f766e]">
+                            কোটেশন
+                          </span>
+                        ) : (
+                          <>
+                            <span className={`text-xs font-semibold ${statusClass}`}>
+                              {PAYMENT_STATUS_LABELS[v.paymentStatus]}
+                            </span>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {PAYMENT_METHOD_LABELS[v.paymentMethod]}
+                            </div>
+                          </>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         {isEditingPay ? (
@@ -389,7 +416,7 @@ export function VoucherHistory({
                           </div>
                         ) : (
                           <div className="inline-flex items-center gap-1">
-                            {v.dueAmount > 0 && (
+                            {!isQuote && v.dueAmount > 0 && (
                               <button
                                 type="button"
                                 onClick={() => openPaymentEdit(v)}

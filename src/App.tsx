@@ -19,6 +19,7 @@ import type {
   AppView,
   CatalogItem,
   CompanyProfile,
+  DocumentType,
   ItemCategory,
   PaymentMethod,
   SavedVoucherRecord,
@@ -29,8 +30,11 @@ import {
   createBlankDraft,
   createInitialSampleDraft,
   DEFAULT_COMPANY_PROFILE,
+  DEFAULT_QUOTATION_TERMS,
   generateVoucherNo,
+  isQuotationVoucherNo,
   makeSafeId,
+  switchVoucherNoPrefix,
 } from './utils/voucherHelpers';
 import {
   deleteCatalogItem,
@@ -102,7 +106,15 @@ export default function App() {
       const cached = localStorage.getItem(DRAFT_BUFFER_KEY);
       if (cached) {
         const parsed = JSON.parse(cached) as VoucherDraft;
-        if (parsed && Array.isArray(parsed.items)) return parsed;
+        if (parsed && Array.isArray(parsed.items)) {
+          return {
+            ...parsed,
+            docType:
+              parsed.docType === 'quotation' || isQuotationVoucherNo(parsed.voucherNo)
+                ? 'quotation'
+                : 'invoice',
+          };
+        }
       }
     } catch {
       // ignore storage errors
@@ -154,7 +166,10 @@ export default function App() {
         if (prev.id) return prev;
         return {
           ...prev,
-          voucherNo: generateVoucherNo(loadedProfile.nextVoucherNumber),
+          voucherNo: generateVoucherNo(
+            loadedProfile.nextVoucherNumber,
+            prev.docType
+          ),
           businessName: loadedProfile.businessName,
           businessTagline: loadedProfile.tagline,
           businessAddress: loadedProfile.address,
@@ -163,7 +178,11 @@ export default function App() {
           currencySymbol: loadedProfile.currencySymbol,
           showBengaliDigits: loadedProfile.showBengaliDigits,
           warrantyNote: prev.warrantyNote || loadedProfile.defaultWarrantyNote,
-          notes: prev.notes || loadedProfile.defaultTerms,
+          notes:
+            prev.notes ||
+            (prev.docType === 'quotation'
+              ? DEFAULT_QUOTATION_TERMS
+              : loadedProfile.defaultTerms),
         };
       });
     } catch (err) {
@@ -208,14 +227,58 @@ export default function App() {
   };
 
   const handleNewBlank = () => {
-    setDraft(createBlankDraft(profile));
+    setDraft(createBlankDraft(profile, draft.docType));
     setView('builder');
   };
 
+  const handleChangeDocType = (nextType: DocumentType) => {
+    setDraft((prev) => {
+      if (prev.docType === nextType) return prev;
+      const isDefaultInvoiceNotes =
+        prev.notes.trim() === '' ||
+        prev.notes.trim() === profile.defaultTerms.trim() ||
+        prev.notes.trim() === DEFAULT_COMPANY_PROFILE.defaultTerms.trim();
+      const isDefaultQuoteNotes =
+        prev.notes.trim() === '' ||
+        prev.notes.trim() === DEFAULT_QUOTATION_TERMS.trim();
+      const nextNotes =
+        nextType === 'quotation'
+          ? isDefaultInvoiceNotes
+            ? DEFAULT_QUOTATION_TERMS
+            : prev.notes
+          : isDefaultQuoteNotes
+          ? profile.defaultTerms
+          : prev.notes;
+      return {
+        ...prev,
+        docType: nextType,
+        voucherNo: switchVoucherNoPrefix(
+          prev.voucherNo,
+          nextType,
+          profile.nextVoucherNumber
+        ),
+        notes: nextNotes,
+      };
+    });
+  };
+
   const handleLoadSample = () => {
-    setDraft(createInitialSampleDraft(profile));
+    const sample = createInitialSampleDraft(profile);
+    const activeType = draft.docType;
+    setDraft({
+      ...sample,
+      docType: activeType,
+      voucherNo: generateVoucherNo(profile.nextVoucherNumber, activeType),
+      notes:
+        activeType === 'quotation' ? DEFAULT_QUOTATION_TERMS : sample.notes,
+    });
     setView('builder');
-    showToast('success', 'নমুনা সিসিটিভি বিল লোড করা হয়েছে।');
+    showToast(
+      'success',
+      activeType === 'quotation'
+        ? 'নমুনা কোটেশন লোড করা হয়েছে।'
+        : 'নমুনা সিসিটিভি বিল লোড করা হয়েছে।'
+    );
   };
 
   const handlePrintCurrent = () => {
@@ -255,7 +318,11 @@ export default function App() {
       }));
       showToast(
         'success',
-        result.isNew
+        draft.docType === 'quotation'
+          ? result.isNew
+            ? 'কোটেশনটি ক্লাউডে সংরক্ষিত হয়েছে।'
+            : 'কোটেশনটি আপডেট করা হয়েছে।'
+          : result.isNew
           ? 'বিল ভাউচারটি ক্লাউডে সংরক্ষিত হয়েছে।'
           : 'বিল ভাউচারটি আপডেট করা হয়েছে।'
       );
@@ -272,8 +339,9 @@ export default function App() {
     asDuplicate: boolean
   ): VoucherDraft => ({
     id: asDuplicate ? null : record.id,
+    docType: record.docType,
     voucherNo: asDuplicate
-      ? generateVoucherNo(profile.nextVoucherNumber)
+      ? generateVoucherNo(profile.nextVoucherNumber, record.docType)
       : record.voucherNo,
     date: asDuplicate ? new Date().toISOString().slice(0, 10) : record.date,
     customerName: record.customerName,
@@ -456,9 +524,12 @@ export default function App() {
       businessEmail: next.email,
       currencySymbol: next.currencySymbol,
       showBengaliDigits: next.showBengaliDigits,
-      voucherNo: prev.id ? prev.voucherNo : generateVoucherNo(next.nextVoucherNumber),
+      voucherNo: prev.id
+        ? prev.voucherNo
+        : generateVoucherNo(next.nextVoucherNumber, prev.docType),
       warrantyNote: next.defaultWarrantyNote,
-      notes: next.defaultTerms,
+      notes:
+        prev.docType === 'quotation' ? prev.notes : next.defaultTerms,
     }));
 
     if (!user) {
@@ -582,6 +653,7 @@ export default function App() {
               saving={savingVoucher}
               isSignedIn={Boolean(user)}
               onChangeDraft={setDraft}
+              onChangeDocType={handleChangeDocType}
               onSave={handleSaveVoucher}
               onPrint={handlePrintCurrent}
               onNewBlank={handleNewBlank}

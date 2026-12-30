@@ -16,6 +16,8 @@ export type PaymentMethod = 'cash' | 'bkash' | 'nagad' | 'bank' | 'card' | 'othe
 
 export type CurrencySymbol = '৳' | 'Tk' | '₹' | '$';
 
+export type DocumentType = 'invoice' | 'quotation';
+
 export type AppView = 'builder' | 'history' | 'catalog' | 'settings';
 
 export interface CompanyProfile {
@@ -62,6 +64,7 @@ export interface VoucherTotals {
 
 export interface VoucherDraft {
   id: string | null;
+  docType: DocumentType;
   voucherNo: string;
   date: string; // YYYY-MM-DD
   customerName: string;
@@ -87,6 +90,7 @@ export interface VoucherDraft {
 
 export interface SavedVoucherRecord {
   id: string;
+  docType: DocumentType;
   voucherNo: string;
   date: string;
   customerName: string;

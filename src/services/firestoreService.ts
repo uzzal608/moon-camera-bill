@@ -26,6 +26,7 @@ import type {
 import {
   calculateTotals,
   DEFAULT_COMPANY_PROFILE,
+  isQuotationVoucherNo,
   makeSafeId,
   roundMoney,
   STARTER_CATALOG_PRESETS,
@@ -209,9 +210,11 @@ export async function loadVouchers(uid: string): Promise<SavedVoucherRecord[]> {
     return snap.docs
       .map((docSnap) => {
         const d = docSnap.data();
+        const voucherNo = String(d.voucherNo ?? '');
         return {
           id: docSnap.id,
-          voucherNo: String(d.voucherNo ?? ''),
+          docType: isQuotationVoucherNo(voucherNo) ? ('quotation' as const) : ('invoice' as const),
+          voucherNo,
           date: String(d.date ?? ''),
           customerName: String(d.customerName ?? ''),
           customerPhone: String(d.customerPhone ?? ''),
@@ -314,8 +317,23 @@ export async function saveVoucher(
 
   const voucherRef = doc(db, 'users', uid, 'vouchers', voucherId);
 
+  const isQuote = draft.docType === 'quotation';
+  const rawVoucherNo = clampStr(
+    draft.voucherNo || (isQuote ? 'QTN-001' : 'BILL-001'),
+    40
+  );
+  const finalVoucherNo =
+    isQuote && !isQuotationVoucherNo(rawVoucherNo)
+      ? clampStr(
+          /^BILL([-_\s])/i.test(rawVoucherNo)
+            ? rawVoucherNo.replace(/^BILL([-_\s])/i, 'QTN$1')
+            : `QTN-${rawVoucherNo}`,
+          40
+        )
+      : rawVoucherNo;
+
   const basePayload = {
-    voucherNo: clampStr(draft.voucherNo || 'BILL-001', 40),
+    voucherNo: finalVoucherNo,
     date: dateStr,
     customerName: clampStr(draft.customerName || 'সম্মানিত গ্রাহক', 120),
     customerPhone: clampStr(draft.customerPhone, 40),
@@ -336,9 +354,9 @@ export async function saveVoucher(
     discountValue: roundMoney(clampNum(draft.discountValue, 0, 10000000)),
     discountAmount: roundMoney(clampNum(totals.discountAmount, 0, 100000000)),
     grandTotal: roundMoney(clampNum(totals.grandTotal, 0, 100000000)),
-    paidAmount: roundMoney(clampNum(totals.paidAmount, 0, 100000000)),
-    dueAmount: roundMoney(clampNum(totals.dueAmount, 0, 100000000)),
-    paymentStatus: totals.paymentStatus,
+    paidAmount: isQuote ? 0 : roundMoney(clampNum(totals.paidAmount, 0, 100000000)),
+    dueAmount: isQuote ? roundMoney(clampNum(totals.grandTotal, 0, 100000000)) : roundMoney(clampNum(totals.dueAmount, 0, 100000000)),
+    paymentStatus: isQuote ? 'unpaid' : totals.paymentStatus,
     paymentMethod: draft.paymentMethod,
     warrantyNote: clampStr(draft.warrantyNote, 300),
     notes: clampStr(draft.notes, 600),

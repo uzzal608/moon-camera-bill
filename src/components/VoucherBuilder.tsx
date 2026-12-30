@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import {
   Check,
+  ClipboardList,
   Copy,
   FilePlus2,
   Plus,
   Printer,
+  Receipt,
   Save,
   Trash2,
   CopyPlus,
 } from 'lucide-react';
 import type {
   CatalogItem,
+  DocumentType,
   ItemCategory,
   PaymentMethod,
   SiteType,
@@ -38,6 +41,7 @@ interface VoucherBuilderProps {
   saving: boolean;
   isSignedIn: boolean;
   onChangeDraft: (updater: (prev: VoucherDraft) => VoucherDraft) => void;
+  onChangeDocType: (docType: DocumentType) => void;
   onSave: () => void;
   onPrint: () => void;
   onNewBlank: () => void;
@@ -51,6 +55,7 @@ export function VoucherBuilder({
   saving,
   isSignedIn,
   onChangeDraft,
+  onChangeDocType,
   onSave,
   onPrint,
   onNewBlank,
@@ -61,6 +66,7 @@ export function VoucherBuilder({
 
   const bn = draft.showBengaliDigits;
   const cur = draft.currencySymbol;
+  const isQuote = draft.docType === 'quotation';
 
   const quickTemplates =
     catalogItems.length > 0
@@ -190,17 +196,69 @@ export function VoucherBuilder({
 
   return (
     <div className="space-y-5">
+      {/* Start Menu: Document Purpose Selector */}
+      <section
+        className="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        aria-label="ডকুমেন্টের ধরন নির্বাচন"
+      >
+        <div className="min-w-0">
+          <div className="text-xs sm:text-sm font-semibold text-slate-900">
+            কী তৈরি করতে চান নির্বাচন করুন
+          </div>
+          <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+            {isQuote
+              ? 'কোটেশন মোড চালু আছে — গ্রাহকের জন্য আনুমানিক দরপত্র তৈরি হবে।'
+              : 'বিল ভাউচার মোড চালু আছে — চূড়ান্ত বিল, জমা ও বকেয়া হিসাবসহ তৈরি হবে।'}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 shrink-0 sm:w-[340px]">
+          <button
+            type="button"
+            onClick={() => onChangeDocType('invoice')}
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors whitespace-nowrap ${
+              !isQuote
+                ? 'bg-[#0f2942] text-white border-[#0f2942]'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            <Receipt className="w-4 h-4 shrink-0" />
+            <span>Bill / Invoice</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeDocType('quotation')}
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold border transition-colors whitespace-nowrap ${
+              isQuote
+                ? 'bg-[#0f766e] text-white border-[#0f766e]'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            <ClipboardList className="w-4 h-4 shrink-0" />
+            <span>Quotation</span>
+          </button>
+        </div>
+      </section>
+
       {/* Compact Workspace Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
-            {draft.id ? 'বিল ভাউচার সম্পাদনা' : 'নতুন বিল ভাউচার তৈরি'}
+            {draft.id
+              ? isQuote
+                ? 'কোটেশন সম্পাদনা'
+                : 'বিল ভাউচার সম্পাদনা'
+              : isQuote
+              ? 'নতুন কোটেশন তৈরি'
+              : 'নতুন বিল ভাউচার তৈরি'}
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-            ভাউচার নং <span className="font-mono font-medium">{formatDigits(draft.voucherNo, bn)}</span>
+            {isQuote ? 'কোটেশন নং ' : 'ভাউচার নং '}
+            <span className="font-mono font-medium">{formatDigits(draft.voucherNo, bn)}</span>
             {' · '}
-            সর্বমোট <span className="font-mono font-semibold text-[#0f2942] tabular-nums">{formatMoney(totals.grandTotal, cur, bn)}</span>
-            {totals.dueAmount > 0 && (
+            {isQuote ? 'আনুমানিক মোট ' : 'সর্বমোট '}
+            <span className="font-mono font-semibold text-[#0f2942] tabular-nums">{formatMoney(totals.grandTotal, cur, bn)}</span>
+            {!isQuote && totals.dueAmount > 0 && (
               <>
                 {' · '}
                 বকেয়া <span className="font-mono font-semibold text-red-700 tabular-nums">{formatMoney(totals.dueAmount, cur, bn)}</span>
@@ -277,7 +335,7 @@ export function VoucherBuilder({
               : 'text-slate-600'
           }`}
         >
-          ভাউচার প্রিভিউ
+          {isQuote ? 'কোটেশন প্রিভিউ' : 'ভাউচার প্রিভিউ'}
         </button>
       </div>
 
@@ -318,7 +376,7 @@ export function VoucherBuilder({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  ভাউচার নং
+                  {isQuote ? 'কোটেশন নং' : 'ভাউচার নং'}
                 </label>
                 <input
                   type="text"
@@ -326,7 +384,7 @@ export function VoucherBuilder({
                   value={draft.voucherNo}
                   onChange={(e) => updateField('voucherNo', e.target.value)}
                   className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8]"
-                  placeholder="BILL-2026-001"
+                  placeholder={isQuote ? 'QTN-2026-001' : 'BILL-2026-001'}
                 />
               </div>
 
@@ -531,7 +589,7 @@ export function VoucherBuilder({
                         />
                       </div>
 
-                      <div className="col-span-3 sm:col-span-4">
+                      <div className="col-span-3 sm:col-span-2">
                         <label className="block text-[11px] font-medium text-slate-600 mb-1 truncate">
                           পরিমাণ
                         </label>
@@ -545,7 +603,7 @@ export function VoucherBuilder({
                               quantity: Math.max(0, Number(e.target.value) || 0),
                             })
                           }
-                          className="w-full px-2 sm:px-3 py-2 text-xs sm:text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8]"
+                          className="w-full px-1.5 py-2 text-center text-xs sm:text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8]"
                           placeholder="1"
                         />
                       </div>
@@ -569,7 +627,7 @@ export function VoucherBuilder({
                         </select>
                       </div>
 
-                      <div className="col-span-5 sm:col-span-4">
+                      <div className="col-span-5 sm:col-span-6">
                         <label className="block text-[11px] font-medium text-slate-600 mb-1 truncate">
                           একক মূল্য ({cur})
                         </label>
@@ -606,7 +664,9 @@ export function VoucherBuilder({
           {/* Section 3: Charges, Discount, Payment & Notes */}
           <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
             <h2 className="text-base font-semibold text-slate-900 pb-2 border-b border-slate-100">
-              ৩. চার্জ, ছাড় ও পেমেন্ট হিসাব
+              {isQuote
+                ? '৩. চার্জ, ছাড় ও শর্তাবলি'
+                : '৩. চার্জ, ছাড় ও পেমেন্ট হিসাব'}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -665,64 +725,68 @@ export function VoucherBuilder({
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-slate-700">
-                    অগ্রিম / জমা ({cur})
-                  </label>
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => updateField('paidAmount', totals.grandTotal)}
-                      className="text-emerald-700 hover:underline font-medium"
-                    >
-                      সম্পূর্ণ জমা
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => updateField('paidAmount', 0)}
-                      className="text-slate-500 hover:underline"
-                    >
-                      বকেয়া
-                    </button>
+              {!isQuote && (
+                <>
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-medium text-slate-700">
+                        অগ্রিম / জমা ({cur})
+                      </label>
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => updateField('paidAmount', totals.grandTotal)}
+                          className="text-emerald-700 hover:underline font-medium"
+                        >
+                          সম্পূর্ণ জমা
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateField('paidAmount', 0)}
+                          className="text-slate-500 hover:underline"
+                        >
+                          বকেয়া
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={draft.paidAmount === 0 ? '' : draft.paidAmount}
+                      onChange={(e) =>
+                        updateField(
+                          'paidAmount',
+                          Math.max(0, Number(e.target.value) || 0)
+                        )
+                      }
+                      className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8]"
+                      placeholder="0"
+                    />
                   </div>
-                </div>
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
-                  value={draft.paidAmount === 0 ? '' : draft.paidAmount}
-                  onChange={(e) =>
-                    updateField(
-                      'paidAmount',
-                      Math.max(0, Number(e.target.value) || 0)
-                    )
-                  }
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8]"
-                  placeholder="0"
-                />
-              </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  পেমেন্ট মাধ্যম
-                </label>
-                <select
-                  value={draft.paymentMethod}
-                  onChange={(e) =>
-                    updateField('paymentMethod', e.target.value as PaymentMethod)
-                  }
-                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8]"
-                >
-                  {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map(
-                    (method) => (
-                      <option key={method} value={method}>
-                        {PAYMENT_METHOD_LABELS[method]}
-                      </option>
-                    )
-                  )}
-                </select>
-              </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      পেমেন্ট মাধ্যম
+                    </label>
+                    <select
+                      value={draft.paymentMethod}
+                      onChange={(e) =>
+                        updateField('paymentMethod', e.target.value as PaymentMethod)
+                      }
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/30 focus:border-[#1d4ed8]"
+                    >
+                      {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map(
+                        (method) => (
+                          <option key={method} value={method}>
+                            {PAYMENT_METHOD_LABELS[method]}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-4 pt-2 border-t border-slate-100">

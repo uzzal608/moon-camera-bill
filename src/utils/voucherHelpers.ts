@@ -1,5 +1,6 @@
 import type {
   CompanyProfile,
+  DocumentType,
   ItemCategory,
   PaymentMethod,
   PaymentStatus,
@@ -129,6 +130,9 @@ export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
   showBengaliDigits: false,
   nextVoucherNumber: 1,
 };
+
+export const DEFAULT_QUOTATION_TERMS =
+  '1. This quotation is valid for 15 days from the date of issue.\n2. Final price may vary if product models, cable length, or site requirements change.\n3. Product warranty applies as per manufacturer policy after installation.';
 
 export interface PresetTemplate {
   id: string;
@@ -327,9 +331,39 @@ export function makeSafeId(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}_${rand}`;
 }
 
-export function generateVoucherNo(seq: number): string {
+export function isQuotationVoucherNo(voucherNo: string): boolean {
+  return /^QTN[-_\s]/i.test(String(voucherNo ?? '').trim());
+}
+
+export function generateVoucherNo(
+  seq: number,
+  docType: DocumentType = 'invoice'
+): string {
   const year = new Date().getFullYear();
-  return `BILL-${year}-${String(Math.max(1, seq)).padStart(3, '0')}`;
+  const prefix = docType === 'quotation' ? 'QTN' : 'BILL';
+  return `${prefix}-${year}-${String(Math.max(1, seq)).padStart(3, '0')}`;
+}
+
+export function switchVoucherNoPrefix(
+  currentNo: string,
+  nextType: DocumentType,
+  fallbackSeq: number
+): string {
+  const trimmed = currentNo.trim();
+  if (!trimmed) return generateVoucherNo(fallbackSeq, nextType);
+  if (nextType === 'quotation') {
+    if (/^BILL([-_\s])/i.test(trimmed)) {
+      return trimmed.replace(/^BILL([-_\s])/i, 'QTN$1');
+    }
+    if (/^QTN([-_\s])/i.test(trimmed)) return trimmed;
+    return `QTN-${trimmed}`.slice(0, 40);
+  } else {
+    if (/^QTN([-_\s])/i.test(trimmed)) {
+      return trimmed.replace(/^QTN([-_\s])/i, 'BILL$1');
+    }
+    if (/^BILL([-_\s])/i.test(trimmed)) return trimmed;
+    return trimmed;
+  }
 }
 
 export function calculateTotals(draft: Pick<
@@ -537,7 +571,8 @@ export function createInitialSampleDraft(profile: CompanyProfile): VoucherDraft 
 
   return {
     id: null,
-    voucherNo: generateVoucherNo(profile.nextVoucherNumber),
+    docType: 'invoice',
+    voucherNo: generateVoucherNo(profile.nextVoucherNumber, 'invoice'),
     date: getTodayIso(),
     customerName: '',
     customerPhone: '',
@@ -561,10 +596,14 @@ export function createInitialSampleDraft(profile: CompanyProfile): VoucherDraft 
   };
 }
 
-export function createBlankDraft(profile: CompanyProfile): VoucherDraft {
+export function createBlankDraft(
+  profile: CompanyProfile,
+  docType: DocumentType = 'invoice'
+): VoucherDraft {
   return {
     id: null,
-    voucherNo: generateVoucherNo(profile.nextVoucherNumber),
+    docType,
+    voucherNo: generateVoucherNo(profile.nextVoucherNumber, docType),
     date: getTodayIso(),
     customerName: '',
     customerPhone: '',
@@ -594,12 +633,14 @@ export function createBlankDraft(profile: CompanyProfile): VoucherDraft {
     paidAmount: 0,
     paymentMethod: 'cash',
     warrantyNote: profile.defaultWarrantyNote,
-    notes: profile.defaultTerms,
+    notes:
+      docType === 'quotation' ? DEFAULT_QUOTATION_TERMS : profile.defaultTerms,
   };
 }
 
 export function buildWhatsAppSummary(draft: VoucherDraft, totals: VoucherTotals): string {
   const cur = draft.currencySymbol;
+  const isQuote = draft.docType === 'quotation';
   const lines: string[] = [];
   lines.push(`*${draft.businessName || 'Moon Camera House'}*`);
   if (draft.businessTagline) {
@@ -611,9 +652,10 @@ export function buildWhatsAppSummary(draft: VoucherDraft, totals: VoucherTotals)
   if (draft.businessAddress) lines.push(draft.businessAddress);
   if (draft.businessPhone) lines.push(`Call: ${draft.businessPhone}`);
   lines.push('------------------------');
-  lines.push(`Invoice No: ${draft.voucherNo}`);
+  lines.push(isQuote ? '*QUOTATION*' : '*INVOICE / BILL VOUCHER*');
+  lines.push(`${isQuote ? 'Quotation No' : 'Invoice No'}: ${draft.voucherNo}`);
   lines.push(`Date: ${formatDateEnglish(draft.date)}`);
-  lines.push(`Customer: ${draft.customerName || '-'}`);
+  lines.push(`${isQuote ? 'Client' : 'Customer'}: ${draft.customerName || '-'}`);
   if (draft.customerPhone) lines.push(`Phone: ${draft.customerPhone}`);
   if (draft.customerAddress) lines.push(`Address: ${draft.customerAddress}`);
   lines.push('------------------------');
@@ -637,10 +679,18 @@ export function buildWhatsAppSummary(draft: VoucherDraft, totals: VoucherTotals)
   if (totals.discountAmount > 0) {
     lines.push(`Discount: -${formatMoney(totals.discountAmount, cur, false)}`);
   }
-  lines.push(`*Grand Total: ${formatMoney(totals.grandTotal, cur, false)}*`);
-  lines.push(`Paid: ${formatMoney(totals.paidAmount, cur, false)}`);
-  lines.push(`Due: ${formatMoney(totals.dueAmount, cur, false)}`);
-  lines.push(`Status: ${PAYMENT_STATUS_LABELS_EN[totals.paymentStatus]}`);
+  lines.push(
+    `*${isQuote ? 'Estimated Total' : 'Grand Total'}: ${formatMoney(
+      totals.grandTotal,
+      cur,
+      false
+    )}*`
+  );
+  if (!isQuote) {
+    lines.push(`Paid: ${formatMoney(totals.paidAmount, cur, false)}`);
+    lines.push(`Due: ${formatMoney(totals.dueAmount, cur, false)}`);
+    lines.push(`Status: ${PAYMENT_STATUS_LABELS_EN[totals.paymentStatus]}`);
+  }
   lines.push(`In Words: ${numberToEnglishWords(totals.grandTotal, cur)}`);
   return lines.join('\n');
 }

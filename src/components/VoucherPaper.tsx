@@ -22,6 +22,7 @@ interface VoucherPaperProps {
 export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperProps) {
   const [logoFailed, setLogoFailed] = useState(false);
   const cur = draft.currencySymbol;
+  const isQuote = draft.docType === 'quotation';
   const visibleItems = draft.items.filter(
     (item) => item.description.trim() !== '' || item.unitPrice > 0
   );
@@ -125,14 +126,22 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
           </div>
 
           <div className="sm:text-right print:text-right shrink-0">
-            <div className="inline-block border border-[#0f2942] text-[#0f2942] px-3 py-1 rounded text-xs print:text-[11px] font-bold tracking-wide">
-              INVOICE / BILL VOUCHER
+            <div
+              className={`inline-block border px-3 py-1 rounded text-xs print:text-[11px] font-bold tracking-wide ${
+                isQuote
+                  ? 'border-[#0f766e] text-[#0f766e]'
+                  : 'border-[#0f2942] text-[#0f2942]'
+              }`}
+            >
+              {isQuote ? 'QUOTATION' : 'INVOICE / BILL VOUCHER'}
             </div>
             <dl className="mt-2.5 print:mt-1.5 space-y-0.5 text-xs print:text-[11px]">
               <div className="flex sm:justify-end print:justify-end gap-2">
-                <dt className="text-slate-500">Invoice No:</dt>
+                <dt className="text-slate-500">
+                  {isQuote ? 'Quotation No:' : 'Invoice No:'}
+                </dt>
                 <dd className="font-mono font-semibold text-slate-900 tabular-nums">
-                  {draft.voucherNo || 'BILL-001'}
+                  {draft.voucherNo || (isQuote ? 'QTN-001' : 'BILL-001')}
                 </dd>
               </div>
               <div className="flex sm:justify-end print:justify-end gap-2">
@@ -165,9 +174,11 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
           {/* Customer & Job Meta */}
           <section className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 print:gap-2 pb-3.5 print:pb-2 border-b border-slate-200 text-xs print:text-[11px]">
           <div className="space-y-0.5">
-            <div className="text-[#1d4ed8] font-semibold">Bill To</div>
+            <div className="text-[#1d4ed8] font-semibold">
+              {isQuote ? 'Quotation For' : 'Bill To'}
+            </div>
             <p className="text-sm print:text-[12.5px] font-semibold text-slate-900 leading-tight">
-              {draft.customerName || 'Customer Name'}
+              {draft.customerName || (isQuote ? 'Client Name' : 'Customer Name')}
             </p>
             {draft.customerAddress && (
               <p className="text-slate-600 leading-snug">{draft.customerAddress}</p>
@@ -179,20 +190,35 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
             )}
           </div>
           <div className="sm:text-right print:text-right space-y-0.5">
-            <div className="text-[#1d4ed8] font-semibold">Project &amp; Payment</div>
+            <div className="text-[#1d4ed8] font-semibold">
+              {isQuote ? 'Project Details' : 'Project & Payment'}
+            </div>
             <p className="text-slate-800">
               Site Type: <span className="font-semibold">{SITE_TYPE_LABELS_EN[draft.siteType]}</span>
             </p>
-            <p className="text-slate-800">
-              Payment Method:{' '}
-              <span className="font-medium">{PAYMENT_METHOD_LABELS_EN[draft.paymentMethod]}</span>
-            </p>
-            <p className="text-slate-800">
-              Status:{' '}
-              <span className={`font-semibold ${statusColorClass}`}>
-                {PAYMENT_STATUS_LABELS_EN[totals.paymentStatus]}
-              </span>
-            </p>
+            {isQuote ? (
+              <>
+                <p className="text-slate-800">
+                  Purpose: <span className="font-medium">Price Quotation</span>
+                </p>
+                <p className="text-slate-800">
+                  Validity: <span className="font-semibold text-[#0f766e]">15 Days</span>
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-slate-800">
+                  Payment Method:{' '}
+                  <span className="font-medium">{PAYMENT_METHOD_LABELS_EN[draft.paymentMethod]}</span>
+                </p>
+                <p className="text-slate-800">
+                  Status:{' '}
+                  <span className={`font-semibold ${statusColorClass}`}>
+                    {PAYMENT_STATUS_LABELS_EN[totals.paymentStatus]}
+                  </span>
+                </p>
+              </>
+            )}
           </div>
         </section>
 
@@ -208,11 +234,11 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
             >
               <thead>
                 <tr className="bg-slate-100 text-[#0f2942] border-y border-slate-300">
-                  <th className="py-2 print:py-1.5 px-1.5 text-center font-semibold w-9">SL</th>
+                  <th className="py-2 print:py-1.5 px-1 text-center font-semibold w-8">SL</th>
                   <th className="py-2 print:py-1.5 px-2 text-left font-semibold">
                     Item Description
                   </th>
-                  <th className="py-2 print:py-1.5 px-1.5 text-right font-semibold w-[64px] sm:w-[70px]">
+                  <th className="py-2 print:py-1.5 px-1 text-center font-semibold w-[52px] sm:w-[58px]">
                     Qty
                   </th>
                   <th className="py-2 print:py-1.5 px-1.5 text-right font-semibold w-[74px] sm:w-[82px]">
@@ -259,7 +285,7 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
                             {warrantyText ? ` · Warranty: ${warrantyText}` : ''}
                           </div>
                         </td>
-                        <td className={`${rowPy} px-1.5 text-right text-slate-800 whitespace-nowrap tabular-nums`}>
+                        <td className={`${rowPy} px-1 text-center text-slate-800 whitespace-nowrap tabular-nums`}>
                           {qty} {formatUnitEn(item.unit)}
                         </td>
                         <td className={`${rowPy} px-1.5 text-right text-slate-800 whitespace-nowrap tabular-nums font-mono text-[11px] print:text-[10px]`}>
@@ -321,30 +347,40 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
                   </dd>
                 </div>
               )}
-              <div className="flex justify-between gap-3 py-1.5 print:py-1 px-2 bg-[#eff6ff] border border-[#bfdbfe] rounded text-[#0b2340] font-bold">
-                <dt>Grand Total</dt>
+              <div
+                className={`flex justify-between gap-3 py-1.5 print:py-1 px-2 border rounded font-bold ${
+                  isQuote
+                    ? 'bg-[#f0fdfa] border-[#99f6e4] text-[#115e59]'
+                    : 'bg-[#eff6ff] border-[#bfdbfe] text-[#0b2340]'
+                }`}
+              >
+                <dt>{isQuote ? 'Estimated Total' : 'Grand Total'}</dt>
                 <dd className="font-mono tabular-nums">
                   {formatMoney(totals.grandTotal, cur, false)}
                 </dd>
               </div>
-              <div className="flex justify-between gap-3 py-0.5 px-2">
-                <dt className="text-slate-600">Paid / Advance</dt>
-                <dd className="font-mono font-medium text-emerald-800 tabular-nums">
-                  {formatMoney(totals.paidAmount, cur, false)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-3 py-0.5 px-2 border-t border-slate-300 font-semibold">
-                <dt className={totals.dueAmount > 0 ? 'text-red-800' : 'text-slate-700'}>
-                  Due Amount
-                </dt>
-                <dd
-                  className={`font-mono tabular-nums ${
-                    totals.dueAmount > 0 ? 'text-red-800' : 'text-slate-900'
-                  }`}
-                >
-                  {formatMoney(totals.dueAmount, cur, false)}
-                </dd>
-              </div>
+              {!isQuote && (
+                <>
+                  <div className="flex justify-between gap-3 py-0.5 px-2">
+                    <dt className="text-slate-600">Paid / Advance</dt>
+                    <dd className="font-mono font-medium text-emerald-800 tabular-nums">
+                      {formatMoney(totals.paidAmount, cur, false)}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-3 py-0.5 px-2 border-t border-slate-300 font-semibold">
+                    <dt className={totals.dueAmount > 0 ? 'text-red-800' : 'text-slate-700'}>
+                      Due Amount
+                    </dt>
+                    <dd
+                      className={`font-mono tabular-nums ${
+                        totals.dueAmount > 0 ? 'text-red-800' : 'text-slate-900'
+                      }`}
+                    >
+                      {formatMoney(totals.dueAmount, cur, false)}
+                    </dd>
+                  </div>
+                </>
+              )}
             </dl>
           </div>
         </section>
@@ -361,7 +397,7 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
         <footer className="avoid-break mt-8 print:mt-7 pt-3 print:pt-2 grid grid-cols-2 gap-8 text-xs print:text-[11px] text-slate-700">
           <div>
             <div className="border-t border-slate-400 w-36 sm:w-44 pt-1 text-center font-medium">
-              Customer&apos;s Signature
+              {isQuote ? "Client's Acceptance" : "Customer's Signature"}
             </div>
           </div>
           <div className="flex justify-end">
