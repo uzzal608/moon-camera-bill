@@ -1,0 +1,269 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCurrency(sym) {
+      return sym is string && sym in ['৳', 'Tk', '₹', '$'];
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat in ['camera', 'nvr', 'hdd', 'cable', 'accessory', 'service'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidCompanyProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'businessName', 'tagline', 'address', 'phone', 'email',
+          'currencySymbol', 'defaultTerms', 'defaultWarrantyNote',
+          'showBengaliDigits', 'nextVoucherNumber', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'businessName', 'tagline', 'address', 'phone', 'email',
+          'currencySymbol', 'defaultTerms', 'defaultWarrantyNote',
+          'showBengaliDigits', 'nextVoucherNumber', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120
+        && data.tagline is string && data.tagline.size() <= 160
+        && data.address is string && data.address.size() <= 300
+        && data.phone is string && data.phone.size() <= 60
+        && data.email is string && data.email.size() <= 120
+        && isValidCurrency(data.currencySymbol)
+        && data.defaultTerms is string && data.defaultTerms.size() <= 600
+        && data.defaultWarrantyNote is string && data.defaultWarrantyNote.size() <= 300
+        && data.showBengaliDigits is bool
+        && data.nextVoucherNumber is int && data.nextVoucherNumber >= 1 && data.nextVoucherNumber <= 999999
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidCatalogItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'unit', 'defaultPrice',
+          'defaultWarranty', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'unit', 'defaultPrice',
+          'defaultWarranty', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && isValidCategory(data.category)
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.defaultPrice is number && data.defaultPrice >= 0 && data.defaultPrice <= 10000000
+        && data.defaultWarranty is string && data.defaultWarranty.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidVoucher(data) {
+      return data.keys().hasAll([
+          'ownerId', 'voucherNo', 'date', 'customerName', 'customerPhone',
+          'customerAddress', 'siteType', 'businessName', 'businessTagline',
+          'businessAddress', 'businessPhone', 'businessEmail', 'currencySymbol',
+          'showBengaliDigits', 'subtotal', 'installationCharge', 'discountType',
+          'discountValue', 'discountAmount', 'grandTotal', 'paidAmount',
+          'dueAmount', 'paymentStatus', 'paymentMethod', 'warrantyNote',
+          'notes', 'itemCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'voucherNo', 'date', 'customerName', 'customerPhone',
+          'customerAddress', 'siteType', 'businessName', 'businessTagline',
+          'businessAddress', 'businessPhone', 'businessEmail', 'currencySymbol',
+          'showBengaliDigits', 'subtotal', 'installationCharge', 'discountType',
+          'discountValue', 'discountAmount', 'grandTotal', 'paidAmount',
+          'dueAmount', 'paymentStatus', 'paymentMethod', 'warrantyNote',
+          'notes', 'itemCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.voucherNo is string && data.voucherNo.size() >= 1 && data.voucherNo.size() <= 40
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() <= 40
+        && data.customerAddress is string && data.customerAddress.size() <= 300
+        && data.siteType is string && data.siteType in ['home', 'office', 'shop', 'factory', 'other']
+        && data.businessName is string && data.businessName.size() <= 120
+        && data.businessTagline is string && data.businessTagline.size() <= 160
+        && data.businessAddress is string && data.businessAddress.size() <= 300
+        && data.businessPhone is string && data.businessPhone.size() <= 60
+        && data.businessEmail is string && data.businessEmail.size() <= 120
+        && isValidCurrency(data.currencySymbol)
+        && data.showBengaliDigits is bool
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000
+        && data.installationCharge is number && data.installationCharge >= 0 && data.installationCharge <= 10000000
+        && data.discountType is string && data.discountType in ['flat', 'percent']
+        && data.discountValue is number && data.discountValue >= 0 && data.discountValue <= 10000000
+        && data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 100000000
+        && data.grandTotal is number && data.grandTotal >= 0 && data.grandTotal <= 100000000
+        && data.paidAmount is number && data.paidAmount >= 0 && data.paidAmount <= 100000000
+        && data.dueAmount is number && data.dueAmount >= 0 && data.dueAmount <= 100000000
+        && data.paymentStatus is string && data.paymentStatus in ['paid', 'partial', 'unpaid']
+        && data.paymentMethod is string && data.paymentMethod in ['cash', 'bkash', 'nagad', 'bank', 'card', 'other']
+        && data.warrantyNote is string && data.warrantyNote.size() <= 300
+        && data.notes is string && data.notes.size() <= 600
+        && data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidVoucherItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'order', 'description', 'category', 'warranty',
+          'quantity', 'unit', 'unitPrice', 'lineTotal'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'order', 'description', 'category', 'warranty',
+          'quantity', 'unit', 'unitPrice', 'lineTotal'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.order is int && data.order >= 0 && data.order <= 500
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 240
+        && isValidCategory(data.category)
+        && data.warranty is string && data.warranty.size() <= 80
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 100000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 10000000
+        && data.lineTotal is number && data.lineTotal >= 0 && data.lineTotal <= 100000000;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Company Profile (PII isolated strictly to owner)
+    match /users/{userId}/profile/{profileId} {
+      allow get: if isOwner(userId) && isValidId(profileId) && profileId == 'company';
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(profileId)
+        && profileId == 'company'
+        && isValidCompanyProfile(incoming());
+      allow update: if isValidCompanyProfile(incoming())
+        && isOwner(userId)
+        && isValidId(profileId)
+        && profileId == 'company'
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName', 'tagline', 'address', 'phone', 'email',
+          'currencySymbol', 'defaultTerms', 'defaultWarrantyNote',
+          'showBengaliDigits', 'nextVoucherNumber', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(profileId) && profileId == 'company';
+    }
+
+    // 2. Reusable Product Catalog
+    match /users/{userId}/catalog/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(itemId)
+        && isValidCatalogItem(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidCatalogItem(incoming())
+        && isOwner(userId)
+        && isValidId(itemId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'unit', 'defaultPrice', 'defaultWarranty', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Bill Vouchers (Header & Totals)
+    match /users/{userId}/vouchers/{voucherId} {
+      allow get: if isOwner(userId) && isValidId(voucherId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(voucherId)
+        && isValidVoucher(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidVoucher(incoming())
+        && isOwner(userId)
+        && isValidId(voucherId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action 1: Record payment update
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'paidAmount', 'dueAmount', 'paymentStatus', 'paymentMethod', 'updatedAt'
+          ])
+          ||
+          // Action 2: Full voucher edit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'voucherNo', 'date', 'customerName', 'customerPhone', 'customerAddress',
+            'siteType', 'businessName', 'businessTagline', 'businessAddress',
+            'businessPhone', 'businessEmail', 'currencySymbol', 'showBengaliDigits',
+            'subtotal', 'installationCharge', 'discountType', 'discountValue',
+            'discountAmount', 'grandTotal', 'paidAmount', 'dueAmount',
+            'paymentStatus', 'paymentMethod', 'warrantyNote', 'notes',
+            'itemCount', 'updatedAt'
+          ])
+        );
+      allow delete: if isOwner(userId) && isValidId(voucherId) && existing().ownerId == request.auth.uid;
+
+      // 4. Subcollection: Voucher Line Items (Master Gate checks parent voucher ownership)
+      match /items/{itemId} {
+        allow get: if isOwner(userId)
+          && isValidId(voucherId)
+          && isValidId(itemId)
+          && get(/databases/$(database)/documents/users/$(userId)/vouchers/$(voucherId)).data.ownerId == request.auth.uid;
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(voucherId)
+          && isValidId(itemId)
+          && isValidVoucherItem(incoming())
+          && (
+            getAfter(/databases/$(database)/documents/users/$(userId)/vouchers/$(voucherId)).data.ownerId == request.auth.uid
+            || get(/databases/$(database)/documents/users/$(userId)/vouchers/$(voucherId)).data.ownerId == request.auth.uid
+          );
+        allow update: if isValidVoucherItem(incoming())
+          && isOwner(userId)
+          && isValidId(voucherId)
+          && isValidId(itemId)
+          && incoming().ownerId == existing().ownerId
+          && get(/databases/$(database)/documents/users/$(userId)/vouchers/$(voucherId)).data.ownerId == request.auth.uid
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'order', 'description', 'category', 'warranty', 'quantity', 'unit', 'unitPrice', 'lineTotal'
+          ]);
+        allow delete: if isOwner(userId)
+          && isValidId(voucherId)
+          && isValidId(itemId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

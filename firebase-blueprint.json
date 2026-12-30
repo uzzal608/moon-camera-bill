@@ -1,0 +1,360 @@
+{
+  "entities": {
+    "CompanyProfile": {
+      "title": "CompanyProfile",
+      "description": "Business identity, letterhead contact info, currency, and numbering preferences for a CCTV technician.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Shop or business name displayed on the bill header."
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional business subtitle or service line."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Business street address."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Business mobile phone number(s)."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional business email address."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "enum": ["৳", "Tk", "₹", "$"],
+          "description": "Currency symbol displayed on vouchers."
+        },
+        "defaultTerms": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Default terms and warranty conditions printed on the bill footer."
+        },
+        "defaultWarrantyNote": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Default short warranty reminder for vouchers."
+        },
+        "showBengaliDigits": {
+          "type": "boolean",
+          "description": "Whether amounts and quantities are formatted using Bengali numerals."
+        },
+        "nextVoucherNumber": {
+          "type": "integer",
+          "description": "Sequential counter for the next generated voucher number."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "businessName",
+        "tagline",
+        "address",
+        "phone",
+        "email",
+        "currencySymbol",
+        "defaultTerms",
+        "defaultWarrantyNote",
+        "showBengaliDigits",
+        "nextVoucherNumber",
+        "updatedAt"
+      ]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Reusable CCTV hardware or service item template for fast voucher entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["camera", "nvr", "hdd", "cable", "accessory", "service"]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "defaultPrice": {
+          "type": "number"
+        },
+        "defaultWarranty": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "unit",
+        "defaultPrice",
+        "defaultWarranty",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Voucher": {
+      "title": "Voucher",
+      "description": "Saved CCTV installation bill voucher header and calculated totals.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voucherNo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "customerAddress": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "siteType": {
+          "type": "string",
+          "enum": ["home", "office", "shop", "factory", "other"]
+        },
+        "businessName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "businessTagline": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "businessAddress": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "businessPhone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "businessEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "currencySymbol": {
+          "type": "string",
+          "enum": ["৳", "Tk", "₹", "$"]
+        },
+        "showBengaliDigits": {
+          "type": "boolean"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "installationCharge": {
+          "type": "number"
+        },
+        "discountType": {
+          "type": "string",
+          "enum": ["flat", "percent"]
+        },
+        "discountValue": {
+          "type": "number"
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "grandTotal": {
+          "type": "number"
+        },
+        "paidAmount": {
+          "type": "number"
+        },
+        "dueAmount": {
+          "type": "number"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["paid", "partial", "unpaid"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cash", "bkash", "nagad", "bank", "card", "other"]
+        },
+        "warrantyNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "itemCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "voucherNo",
+        "date",
+        "customerName",
+        "customerPhone",
+        "customerAddress",
+        "siteType",
+        "businessName",
+        "businessTagline",
+        "businessAddress",
+        "businessPhone",
+        "businessEmail",
+        "currencySymbol",
+        "showBengaliDigits",
+        "subtotal",
+        "installationCharge",
+        "discountType",
+        "discountValue",
+        "discountAmount",
+        "grandTotal",
+        "paidAmount",
+        "dueAmount",
+        "paymentStatus",
+        "paymentMethod",
+        "warrantyNote",
+        "notes",
+        "itemCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VoucherItem": {
+      "title": "VoucherItem",
+      "description": "Individual product or service line item belonging to a saved bill voucher.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "enum": ["camera", "nvr", "hdd", "cable", "accessory", "service"]
+        },
+        "warranty": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "lineTotal": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "ownerId",
+        "order",
+        "description",
+        "category",
+        "warranty",
+        "quantity",
+        "unit",
+        "unitPrice",
+        "lineTotal"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/CompanyProfile" },
+      "description": "Stores the authenticated owner's CCTV business profile at doc ID 'company'."
+    },
+    "/users/{userId}/catalog/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Stores reusable CCTV hardware and service templates owned by the user."
+    },
+    "/users/{userId}/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/Voucher" },
+      "description": "Stores saved CCTV bill vouchers and payment totals owned by the user."
+    },
+    "/users/{userId}/vouchers/{voucherId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/VoucherItem" },
+      "description": "Subcollection storing individual line items for a specific voucher."
+    }
+  }
+}

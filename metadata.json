@@ -1,0 +1,6 @@
+{
+  "name": "সিসিটিভি বিলবুক",
+  "description": "সিসি ক্যামেরা ইনস্টলেশন ও যন্ত্রপাতির পেশাদার বিল ভাউচার তৈরি, হিসাব, সংরক্ষণ ও প্রিন্ট করার অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
