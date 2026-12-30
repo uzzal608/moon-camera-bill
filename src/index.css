@@ -62,6 +62,7 @@
   }
 
   .voucher-paper {
+    position: relative !important;
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
@@ -72,6 +73,11 @@
     overflow: visible !important;
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .voucher-watermark {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .voucher-paper table {

@@ -42,9 +42,9 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
     : 'px-7 py-5 sm:px-8 print:px-0 print:pt-0 print:pb-2.5';
 
   return (
-    <article className="voucher-paper bg-white text-slate-900 border border-slate-200 rounded-xl overflow-hidden">
+    <article className="voucher-paper relative bg-white text-slate-900 border border-slate-200 rounded-xl overflow-hidden">
       {/* Clean White Letterhead with Uploaded Logo & Colorful Typography */}
-      <header className={`bg-white border-b-2 border-slate-200 ${headerPadClass}`}>
+      <header className={`relative z-10 bg-white border-b-2 border-slate-200 ${headerPadClass}`}>
         <div className="flex flex-col sm:flex-row print:flex-row sm:items-start print:items-start justify-between gap-4 print:gap-3">
           <div className="min-w-0">
             <div className="flex items-start gap-3 print:gap-2.5">
@@ -146,9 +146,24 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
         </div>
       </header>
 
-      <div className={bodyPadClass}>
-        {/* Customer & Job Meta */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 print:gap-2 pb-3.5 print:pb-2 border-b border-slate-200 text-xs print:text-[11px]">
+      <div className={`relative ${bodyPadClass}`}>
+        {/* Centered Logo Watermark (visible on preview & PDF/print) */}
+        {!logoFailed && (
+          <div
+            aria-hidden="true"
+            className="voucher-watermark pointer-events-none select-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden"
+          >
+            <img
+              src="/pwa-512x512.png"
+              alt=""
+              className="w-[230px] h-[230px] sm:w-[290px] sm:h-[290px] print:w-[310px] print:h-[310px] object-contain opacity-[0.08] print:opacity-[0.09] mix-blend-multiply"
+            />
+          </div>
+        )}
+
+        <div className="relative z-10">
+          {/* Customer & Job Meta */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 print:gap-2 pb-3.5 print:pb-2 border-b border-slate-200 text-xs print:text-[11px]">
           <div className="space-y-0.5">
             <div className="text-[#1d4ed8] font-semibold">Bill To</div>
             <p className="text-sm print:text-[12.5px] font-semibold text-slate-900 leading-tight">
@@ -229,7 +244,7 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
                       <tr
                         key={item.id}
                         className={`border-b border-slate-200 align-top ${
-                          idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'
+                          idx % 2 === 1 ? 'bg-slate-50/55' : 'bg-transparent'
                         }`}
                       >
                         <td className={`${rowPy} px-1.5 text-center text-slate-500 tabular-nums`}>
@@ -354,7 +369,8 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
               Authorized Signature
             </div>
           </div>
-        </footer>
+          </footer>
+        </div>
       </div>
     </article>
   );
