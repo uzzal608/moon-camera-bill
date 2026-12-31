@@ -164,6 +164,13 @@ export default function App() {
       setVouchers(loadedVouchers);
       setDraft((prev) => {
         if (prev.id) return prev;
+        const isDefaultWarranty =
+          !prev.warrantyNote.trim() ||
+          prev.warrantyNote.trim() ===
+            DEFAULT_COMPANY_PROFILE.defaultWarrantyNote.trim();
+        const isDefaultInvoiceNotes =
+          !prev.notes.trim() ||
+          prev.notes.trim() === DEFAULT_COMPANY_PROFILE.defaultTerms.trim();
         return {
           ...prev,
           voucherNo: generateVoucherNo(
@@ -177,12 +184,15 @@ export default function App() {
           businessEmail: loadedProfile.email,
           currencySymbol: loadedProfile.currencySymbol,
           showBengaliDigits: loadedProfile.showBengaliDigits,
-          warrantyNote: prev.warrantyNote || loadedProfile.defaultWarrantyNote,
+          warrantyNote: isDefaultWarranty
+            ? loadedProfile.defaultWarrantyNote
+            : prev.warrantyNote,
           notes:
-            prev.notes ||
-            (prev.docType === 'quotation'
-              ? DEFAULT_QUOTATION_TERMS
-              : loadedProfile.defaultTerms),
+            prev.docType === 'quotation'
+              ? prev.notes || DEFAULT_QUOTATION_TERMS
+              : isDefaultInvoiceNotes
+              ? loadedProfile.defaultTerms
+              : prev.notes,
         };
       });
     } catch (err) {

@@ -85,7 +85,7 @@ export function VoucherBuilder({
 
   const quickTemplates =
     catalogItems.length > 0
-      ? catalogItems.slice(0, 50).map((c) => ({
+      ? catalogItems.map((c) => ({
           id: c.id,
           name: c.name,
           category: c.category,

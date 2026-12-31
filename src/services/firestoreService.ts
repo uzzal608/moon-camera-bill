@@ -177,9 +177,7 @@ export async function seedStarterCatalog(uid: string): Promise<void> {
   const path = `users/${uid}/catalog`;
   try {
     const batch = writeBatch(db);
-    // Keep batch compact (<= 10 docs perQuota guidance)
-    const initialTen = STARTER_CATALOG_PRESETS.slice(0, 10);
-    for (const preset of initialTen) {
+    for (const preset of STARTER_CATALOG_PRESETS) {
       const ref = doc(db, 'users', uid, 'catalog', preset.id);
       batch.set(ref, {
         ownerId: uid,
