@@ -394,15 +394,25 @@ export function VoucherPaper({ draft, totals, compact = false }: VoucherPaperPro
         )}
 
         {/* Signatures */}
-        <footer className="avoid-break mt-8 print:mt-7 pt-3 print:pt-2 grid grid-cols-2 gap-8 text-xs print:text-[11px] text-slate-700">
+        <footer className="avoid-break mt-6 print:mt-4 pt-2 grid grid-cols-2 items-end gap-8 text-xs print:text-[11px] text-slate-700">
           <div>
+            <div className="h-12 sm:h-14 print:h-12" aria-hidden="true" />
             <div className="border-t border-slate-400 w-36 sm:w-44 pt-1 text-center font-medium">
               {isQuote ? "Client's Acceptance" : "Customer's Signature"}
             </div>
           </div>
           <div className="flex justify-end">
-            <div className="border-t border-slate-400 w-36 sm:w-44 pt-1 text-center font-medium">
-              Authorized Signature
+            <div className="flex flex-col items-center w-36 sm:w-44">
+              <div className="h-12 sm:h-14 print:h-12 flex items-end justify-center pb-0.5">
+                <img
+                  src="/assets/aistudio/IMG_236_copy_900f85bf.png"
+                  alt="Authorized Signature"
+                  className="max-h-12 sm:max-h-14 print:max-h-12 w-auto object-contain mix-blend-multiply brightness-[1.06] contrast-[1.12] select-none pointer-events-none"
+                />
+              </div>
+              <div className="w-full border-t border-slate-400 pt-1 text-center font-medium">
+                Authorized Signature
+              </div>
             </div>
           </div>
           </footer>

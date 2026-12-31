@@ -16,6 +16,7 @@ export default defineConfig(() => {
           'favicon.ico',
           'apple-touch-icon.png',
           'assets/aistudio/LOGO_dfc7247e.png',
+          'assets/aistudio/IMG_236_copy_900f85bf.png',
         ],
         manifest: {
           id: '/',
